@@ -11,17 +11,25 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.duoc.pizzeriaapp.modelo.Producto
-import com.duoc.pizzeriaapp.servicio.DatosDemo
 import com.duoc.pizzeriaapp.utils.formatearMonto
 
 // Lista de solo lectura de los productos ya existentes en Pizzeria.productos.
 @Composable
-fun PantallaProductos(modifier: Modifier = Modifier) {
-    val productos = remember { DatosDemo.instancia.productos }
+fun PantallaProductos(
+    modifier: Modifier = Modifier,
+    productosViewModel: ProductosViewModel = viewModel()
+) {
+    val productos by productosViewModel.productos.observeAsState(emptyList())
+
+    // Refresca al entrar a la pantalla.
+    LaunchedEffect(Unit) { productosViewModel.actualizar() }
 
     if (productos.isEmpty()) {
         Text(

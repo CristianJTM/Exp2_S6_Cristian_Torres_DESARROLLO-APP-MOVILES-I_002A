@@ -62,7 +62,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.duoc.pizzeriaapp.modelo.Cliente
 import com.duoc.pizzeriaapp.modelo.ItemPedido
 import com.duoc.pizzeriaapp.modelo.Producto
-import com.duoc.pizzeriaapp.servicio.DatosDemo
 import com.duoc.pizzeriaapp.ui.theme.PizzeriaAppTheme
 import com.duoc.pizzeriaapp.utils.RANGO_CANTIDAD_PERMITIDA
 import com.duoc.pizzeriaapp.utils.formatearMonto
@@ -194,9 +193,10 @@ fun PantallaResumen(viewModel: ResumenViewModel) {
     val carrito by viewModel.carrito.observeAsState(emptyList())
     val clientes by viewModel.clientes.observeAsState(emptyList())
     val clienteSeleccionado by viewModel.clienteSeleccionado.observeAsState()
+    val registrando by viewModel.registrando.observeAsState(false)
 
-    // Catálogo de solo lectura para el dropdown de productos.
-    val productos = remember { DatosDemo.instancia.productos }
+    // Catálogo de solo lectura expuesto por el ViewModel.
+    val productos = viewModel.productos
 
     var nombre by rememberSaveable { mutableStateOf("") }
     var contacto by rememberSaveable { mutableStateOf("") }
@@ -350,10 +350,10 @@ fun PantallaResumen(viewModel: ResumenViewModel) {
 
                 Button(
                     onClick = { viewModel.registrarPedidoActual() },
-                    enabled = carrito.isNotEmpty() && clienteSeleccionado != null,
+                    enabled = !registrando && carrito.isNotEmpty() && clienteSeleccionado != null,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Registrar pedido")
+                    Text(if (registrando) "Registrando..." else "Registrar pedido")
                 }
             }
         }

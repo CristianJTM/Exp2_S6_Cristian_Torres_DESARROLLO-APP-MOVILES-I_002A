@@ -134,14 +134,20 @@ Cadena de dependencias entre módulos:
 - `NavegacionViewModel.kt` — pantalla actual, `isLoading` y destino en carga
   (`LiveData`), con la corrutina del `delay`.
 - `ResumenViewModel.kt` — resumen, errores por campo del cliente, carrito de
-  pedido y selección de cliente (`LiveData`).
+  pedido, selección de cliente y estado `registrando` (`LiveData`) que evita
+  duplicar un pedido mientras se procesa.
 - `ResumenScreen.kt` — host: `TopAppBar` + menú + `AnimatedVisibility`, y el
   contenido de Resumen con sus formularios.
 - `PantallaClientes.kt`, `PantallaProductos.kt`, `PantallaPedidos.kt` — listas
   de solo lectura; Pedidos incluye las secciones Activos/Enviados y la acción
   de marcar enviado.
+- `ClientesViewModel.kt` y `ProductosViewModel.kt` — listas de solo lectura
+  expuestas como `LiveData`, con refresco al entrar a la pantalla.
 - `PedidosViewModel.kt` — pedidos ordenados (activos primero) y `marcarEnviado`.
 - `theme/` — Color, Theme y Type de Compose.
+
+Las pantallas no acceden a `DatosDemo`: la fuente única se consume solo desde
+los ViewModels de `:ui`.
 
 Namespace propio del módulo: `com.duoc.pizzeriaapp.ui`.
 

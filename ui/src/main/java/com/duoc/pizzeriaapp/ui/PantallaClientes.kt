@@ -11,16 +11,24 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.duoc.pizzeriaapp.modelo.Cliente
-import com.duoc.pizzeriaapp.servicio.DatosDemo
 
 // Lista de solo lectura de los clientes registrados en la fuente única.
 @Composable
-fun PantallaClientes(modifier: Modifier = Modifier) {
-    val clientes = remember { DatosDemo.instancia.listarClientes() }
+fun PantallaClientes(
+    modifier: Modifier = Modifier,
+    clientesViewModel: ClientesViewModel = viewModel()
+) {
+    val clientes by clientesViewModel.clientes.observeAsState(emptyList())
+
+    // Refresca al entrar para incluir clientes registrados desde Resumen.
+    LaunchedEffect(Unit) { clientesViewModel.actualizar() }
 
     if (clientes.isEmpty()) {
         Text(
