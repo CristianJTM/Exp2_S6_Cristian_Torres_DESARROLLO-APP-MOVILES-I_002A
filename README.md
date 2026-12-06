@@ -130,20 +130,18 @@ Cadena de dependencias entre módulos:
 
 `ui/src/main/java/com/duoc/pizzeriaapp/ui/`
 
-- `Pantalla.kt` — enum con las 4 pantallas, su título y mensaje de carga.
-- `NavegacionViewModel.kt` — pantalla actual, `isLoading` y destino en carga
-  (`LiveData`), con la corrutina del `delay`.
-- `ResumenViewModel.kt` — resumen, errores por campo del cliente, carrito de
-  pedido, selección de cliente y estado `registrando` (`LiveData`) que evita
-  duplicar un pedido mientras se procesa.
-- `ResumenScreen.kt` — host: `TopAppBar` + menú + `AnimatedVisibility`, y el
-  contenido de Resumen con sus formularios.
-- `PantallaClientes.kt`, `PantallaProductos.kt`, `PantallaPedidos.kt` — listas
-  de solo lectura; Pedidos incluye las secciones Activos/Enviados y la acción
-  de marcar enviado.
-- `ClientesViewModel.kt` y `ProductosViewModel.kt` — listas de solo lectura
-  expuestas como `LiveData`, con refresco al entrar a la pantalla.
-- `PedidosViewModel.kt` — pedidos ordenados (activos primero) y `marcarEnviado`.
+- `ResumenScreen.kt` — host delgado: `Scaffold`, `TopAppBar`, transiciones
+  `AnimatedVisibility` y montaje de la pantalla activa.
+- `navegacion/` — `Pantalla`, `NavegacionViewModel` (estado y carga simulada) y
+  `MenuNavegacion` (dropdown de la `TopAppBar`).
+- `pantallas/` — `PantallaResumen` (saludo, resumen y formularios) y las listas
+  de solo lectura `PantallaClientes`, `PantallaProductos` y `PantallaPedidos`
+  (Activos/Enviados + marcar enviado).
+- `componentes/` — `Greeting`, `ZonaDropdown`, `ProductoDropdown`,
+  `SelectorCliente` y `FilaCarrito`.
+- `viewmodel/` — `ResumenViewModel` (resumen, validación por campo, carrito y
+  estado `registrando`), `PedidosViewModel`, `ClientesViewModel` y
+  `ProductosViewModel`.
 - `theme/` — Color, Theme y Type de Compose.
 
 Las pantallas no acceden a `DatosDemo`: la fuente única se consume solo desde
@@ -169,14 +167,21 @@ semana 4 se agregaron: `lifecycle-viewmodel-ktx`, `lifecycle-livedata-ktx`,
 ## Pruebas
 
 ```
-./gradlew test
+./gradlew test                       # unitarias JVM (:utilidades, :datos)
+./gradlew connectedDebugAndroidTest  # instrumentadas (:app, requiere emulador)
 ```
 
 - `:utilidades` — cálculos, formato, validaciones y vigencia.
 - `:datos` — `DatosUtil`, `ItemPedido` y `Pizzeria` (incluye `marcarEnviado`,
   la cadena `EN_PREPARACION -> LISTO -> EN_CAMINO -> ENVIADO` y la terminalidad
   de `ENVIADO`).
-- `:app` — prueba de ejemplo.
+- `:app` — prueba de ejemplo, `NavegacionInstrumentedTest` (menú → Clientes y
+  validación por campo conservando los datos) y `ProgresoInstrumentedTest`
+  (mensaje de progreso mostrado antes del contenido final).
+
+Las pruebas instrumentadas usan Espresso 3.7.0 y `androidx.test` core/runner
+1.7.0: en Android 17 (API 37) las versiones anteriores fallan porque llaman a
+`InputManager.getInstance`, ya eliminado.
 
 ## Notas
 

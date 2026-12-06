@@ -1,4 +1,4 @@
-package com.duoc.pizzeriaapp.ui
+package com.duoc.pizzeriaapp.ui.pantallas
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.duoc.pizzeriaapp.modelo.EstadoPedido
 import com.duoc.pizzeriaapp.modelo.Pedido
+import com.duoc.pizzeriaapp.ui.viewmodel.PedidosViewModel
 import com.duoc.pizzeriaapp.utils.formatearMonto
 
 // Pedidos activos arriba y enviados (historial) abajo.

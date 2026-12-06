@@ -1,4 +1,4 @@
-package com.duoc.pizzeriaapp.ui
+package com.duoc.pizzeriaapp.ui.navegacion
 
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
@@ -10,7 +10,8 @@ import kotlinx.coroutines.launch
 
 // Estado de navegación entre pantallas y carga simulada con corrutina.
 // Usa LiveData para mantener el mismo patrón que ResumenViewModel (semana 5).
-class NavegacionViewModel : ViewModel() {
+// retardoCargaMs permite ampliar la carga en pruebas instrumentadas.
+class NavegacionViewModel(private val retardoCargaMs: Long = 400) : ViewModel() {
 
     private val _pantallaActual = MutableLiveData(Pantalla.Resumen)
     val pantallaActual: LiveData<Pantalla> = _pantallaActual
@@ -51,7 +52,7 @@ class NavegacionViewModel : ViewModel() {
         trabajoCarga = viewModelScope.launch {
             _pantallaEnCarga.value = destino
             _isLoading.value = true
-            delay(400)
+            delay(retardoCargaMs)
             _pantallaActual.value = destino
             _isLoading.value = false
         }

@@ -1,4 +1,4 @@
-package com.duoc.pizzeriaapp.ui
+package com.duoc.pizzeriaapp.ui.viewmodel
 
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData

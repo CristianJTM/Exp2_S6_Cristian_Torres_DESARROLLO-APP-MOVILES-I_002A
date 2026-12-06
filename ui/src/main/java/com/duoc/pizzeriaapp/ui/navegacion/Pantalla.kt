@@ -1,4 +1,4 @@
-package com.duoc.pizzeriaapp.ui
+package com.duoc.pizzeriaapp.ui.navegacion
 
 // Destinos del menú de navegación, cada uno con su etiqueta y mensaje de carga contextual.
 enum class Pantalla(val titulo: String, val mensajeCarga: String) {

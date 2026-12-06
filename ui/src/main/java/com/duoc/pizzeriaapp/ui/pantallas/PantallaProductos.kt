@@ -1,4 +1,4 @@
-package com.duoc.pizzeriaapp.ui
+package com.duoc.pizzeriaapp.ui.pantallas
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.duoc.pizzeriaapp.modelo.Producto
+import com.duoc.pizzeriaapp.ui.viewmodel.ProductosViewModel
 import com.duoc.pizzeriaapp.utils.formatearMonto
 
 // Lista de solo lectura de los productos ya existentes en Pizzeria.productos.
