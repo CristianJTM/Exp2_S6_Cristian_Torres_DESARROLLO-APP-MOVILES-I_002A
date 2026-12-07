@@ -18,8 +18,8 @@ import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.duoc.pizzeriaapp.modelo.EstadoPedido
 import com.duoc.pizzeriaapp.modelo.Pedido
+import com.duoc.pizzeriaapp.repositorio.RepositorioProvider
 import com.duoc.pizzeriaapp.ui.viewmodel.PedidosViewModel
 import com.duoc.pizzeriaapp.utils.formatearMonto
 
@@ -27,9 +27,12 @@ import com.duoc.pizzeriaapp.utils.formatearMonto
 @Composable
 fun PantallaPedidos(
     modifier: Modifier = Modifier,
-    pedidosViewModel: PedidosViewModel = viewModel()
+    pedidosViewModel: PedidosViewModel = viewModel {
+        PedidosViewModel(RepositorioProvider.pedidos)
+    }
 ) {
-    val pedidos by pedidosViewModel.pedidos.observeAsState(emptyList())
+    val activos by pedidosViewModel.pedidosActivos.observeAsState(emptyList())
+    val enviados by pedidosViewModel.pedidosEnviados.observeAsState(emptyList())
     val mensaje by pedidosViewModel.mensaje.observeAsState()
 
     // Refresca al entrar para reflejar los pedidos registrados desde Resumen
@@ -50,15 +53,12 @@ fun PantallaPedidos(
             )
         }
 
-        if (pedidos.isEmpty()) {
+        if (activos.isEmpty() && enviados.isEmpty()) {
             Text(
                 text = "No hay pedidos registrados.",
                 style = MaterialTheme.typography.bodyLarge
             )
         } else {
-            val activos = pedidos.filter { it.estado != EstadoPedido.ENVIADO }
-            val enviados = pedidos.filter { it.estado == EstadoPedido.ENVIADO }
-
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -68,7 +68,8 @@ fun PantallaPedidos(
                     items(activos) { pedido ->
                         TarjetaPedido(
                             pedido = pedido,
-                            onMarcarEnviado = { pedidosViewModel.marcarEnviado(pedido) }
+                            onMarcarEnviado = { pedidosViewModel.marcarEnviado(pedido) },
+                            puedeMarcarEnviado = pedidosViewModel.puedeMarcarEnviado(pedido)
                         )
                     }
                 }
@@ -76,7 +77,11 @@ fun PantallaPedidos(
                 if (enviados.isNotEmpty()) {
                     item { Text("Enviados", style = MaterialTheme.typography.titleMedium) }
                     items(enviados) { pedido ->
-                        TarjetaPedido(pedido = pedido, onMarcarEnviado = null)
+                        TarjetaPedido(
+                            pedido = pedido,
+                            onMarcarEnviado = null,
+                            puedeMarcarEnviado = false
+                        )
                     }
                 }
             }
@@ -87,7 +92,8 @@ fun PantallaPedidos(
 @Composable
 private fun TarjetaPedido(
     pedido: Pedido,
-    onMarcarEnviado: (() -> Unit)?
+    onMarcarEnviado: (() -> Unit)?,
+    puedeMarcarEnviado: Boolean
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
@@ -106,8 +112,7 @@ private fun TarjetaPedido(
             if (onMarcarEnviado != null) {
                 Button(
                     onClick = onMarcarEnviado,
-                    enabled = pedido.estado == EstadoPedido.EN_PREPARACION ||
-                        pedido.estado == EstadoPedido.EN_CAMINO,
+                    enabled = puedeMarcarEnviado,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 8.dp)
