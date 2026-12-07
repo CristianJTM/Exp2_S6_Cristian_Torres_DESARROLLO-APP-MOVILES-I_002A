@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.duoc.pizzeriaapp.repositorio.RepositorioProvider
 import com.duoc.pizzeriaapp.ui.navegacion.MenuNavegacion
 import com.duoc.pizzeriaapp.ui.navegacion.NavegacionViewModel
 import com.duoc.pizzeriaapp.ui.navegacion.Pantalla
@@ -33,16 +34,32 @@ import com.duoc.pizzeriaapp.ui.pantallas.PantallaPedidos
 import com.duoc.pizzeriaapp.ui.pantallas.PantallaProductos
 import com.duoc.pizzeriaapp.ui.pantallas.PantallaResumen
 import com.duoc.pizzeriaapp.ui.theme.PizzeriaAppTheme
+import com.duoc.pizzeriaapp.ui.viewmodel.MainViewModel
 import com.duoc.pizzeriaapp.ui.viewmodel.PedidosViewModel
-import com.duoc.pizzeriaapp.ui.viewmodel.ResumenViewModel
+import com.duoc.pizzeriaapp.ui.viewmodel.RegistroViewModel
 
 // Host de la app: barra superior con menú y navegación con fade entre pantallas.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ResumenScreen(
     navegacionViewModel: NavegacionViewModel = viewModel(),
-    resumenViewModel: ResumenViewModel = viewModel(),
-    pedidosViewModel: PedidosViewModel = viewModel()
+    mainViewModel: MainViewModel = viewModel {
+        MainViewModel(
+            clienteRepositorio = RepositorioProvider.clientes,
+            pedidoRepositorio = RepositorioProvider.pedidos
+        )
+    },
+    registroViewModel: RegistroViewModel = viewModel {
+        RegistroViewModel(
+            clienteRepositorio = RepositorioProvider.clientes,
+            productoRepositorio = RepositorioProvider.productos,
+            pedidoRepositorio = RepositorioProvider.pedidos,
+            alCambiarDatos = mainViewModel::actualizar
+        )
+    },
+    pedidosViewModel: PedidosViewModel = viewModel {
+        PedidosViewModel(RepositorioProvider.pedidos)
+    }
 ) {
     val pantallaActual by navegacionViewModel.pantallaActual.observeAsState(Pantalla.Resumen)
     val isLoading by navegacionViewModel.isLoading.observeAsState(true)
@@ -74,7 +91,7 @@ fun ResumenScreen(
                 modifier = Modifier.fillMaxSize()
             ) {
                 when (pantallaActual) {
-                    Pantalla.Resumen -> PantallaResumen(resumenViewModel)
+                    Pantalla.Resumen -> PantallaResumen(mainViewModel, registroViewModel)
                     Pantalla.Clientes -> PantallaClientes()
                     Pantalla.Productos -> PantallaProductos()
                     Pantalla.Pedidos -> PantallaPedidos(pedidosViewModel = pedidosViewModel)
