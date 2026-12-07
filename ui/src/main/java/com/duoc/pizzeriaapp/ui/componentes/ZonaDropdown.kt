@@ -16,13 +16,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 
-// Zonas fijas de reparto que usa el modelo Cliente (sin tocar :datos).
-private val ZONAS: List<String> = listOf("Centro", "Norte", "Sur")
-
-// Dropdown de zona con las 3 opciones fijas (Centro, Norte, Sur).
+// Dropdown de zona con las opciones que expone el ViewModel.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ZonaDropdown(
+    zonas: List<String>,
     zona: String,
     error: String?,
     onZonaSeleccionada: (String) -> Unit
@@ -50,7 +48,7 @@ internal fun ZonaDropdown(
             expanded = expandido,
             onDismissRequest = { expandido = false }
         ) {
-            ZONAS.forEach { opcion ->
+            zonas.forEach { opcion ->
                 DropdownMenuItem(
                     text = { Text(opcion) },
                     onClick = {

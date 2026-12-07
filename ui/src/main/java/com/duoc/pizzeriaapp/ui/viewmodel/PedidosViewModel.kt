@@ -5,16 +5,18 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import com.duoc.pizzeriaapp.modelo.EstadoPedido
 import com.duoc.pizzeriaapp.modelo.Pedido
-import com.duoc.pizzeriaapp.servicio.DatosDemo
-import com.duoc.pizzeriaapp.servicio.Pizzeria
+import com.duoc.pizzeriaapp.repositorio.PedidoRepositorio
 
-// Pedidos para la pantalla: activos primero y enviados al final (historial).
-class PedidosViewModel : ViewModel() {
+// Pedidos agrupados para la pantalla: activos y enviados (historial).
+class PedidosViewModel(
+    private val pedidoRepositorio: PedidoRepositorio
+) : ViewModel() {
 
-    private val pizzeria: Pizzeria = DatosDemo.instancia
+    private val _pedidosActivos = MutableLiveData<List<Pedido>>(emptyList())
+    val pedidosActivos: LiveData<List<Pedido>> = _pedidosActivos
 
-    private val _pedidos = MutableLiveData<List<Pedido>>(emptyList())
-    val pedidos: LiveData<List<Pedido>> = _pedidos
+    private val _pedidosEnviados = MutableLiveData<List<Pedido>>(emptyList())
+    val pedidosEnviados: LiveData<List<Pedido>> = _pedidosEnviados
 
     // Mensaje de resultado de la accion marcar enviado (exito o rechazo).
     private val _mensaje = MutableLiveData<String?>(null)
@@ -24,9 +26,16 @@ class PedidosViewModel : ViewModel() {
         actualizar()
     }
 
+    // Refleja la transición válida hacia ENVIADO definida en el dominio
+    // (Pedido): solo desde EN_PREPARACION o EN_CAMINO; LISTO requiere pasar
+    // antes por EN_CAMINO. La View solo consume este valor.
+    fun puedeMarcarEnviado(pedido: Pedido): Boolean =
+        pedido.estado == EstadoPedido.EN_PREPARACION ||
+            pedido.estado == EstadoPedido.EN_CAMINO
+
     // Marca el pedido como enviado y recarga la lista solo si la transicion fue valida.
     fun marcarEnviado(pedido: Pedido) {
-        if (pizzeria.marcarEnviado(pedido)) {
+        if (pedidoRepositorio.marcarEnviado(pedido)) {
             _mensaje.value = "Pedido #${pedido.id} marcado como enviado."
             actualizar()
         } else {
@@ -40,11 +49,12 @@ class PedidosViewModel : ViewModel() {
         actualizar()
     }
 
-    // Relee la fuente unica; se llama tambien al entrar a la pantalla para
-    // reflejar los pedidos registrados desde Resumen.
+    // Relee la fuente unica y publica los grupos activos/enviados.
     fun actualizar() {
         // Los enviados quedan al final porque ya no son prioridad.
-        _pedidos.value = pizzeria.listarPedidos()
+        val pedidos = pedidoRepositorio.listar()
             .sortedBy { if (it.estado == EstadoPedido.ENVIADO) 1 else 0 }
+        _pedidosActivos.value = pedidos.filter { it.estado != EstadoPedido.ENVIADO }
+        _pedidosEnviados.value = pedidos.filter { it.estado == EstadoPedido.ENVIADO }
     }
 }

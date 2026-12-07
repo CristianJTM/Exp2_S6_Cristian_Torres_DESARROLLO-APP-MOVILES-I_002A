@@ -19,11 +19,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.duoc.pizzeriaapp.ui.componentes.ZonaDropdown
-import com.duoc.pizzeriaapp.ui.viewmodel.ResumenViewModel
+import com.duoc.pizzeriaapp.ui.viewmodel.RegistroViewModel
 
 // Formulario de registro de cliente con validación por campo.
 @Composable
-internal fun FormularioCliente(viewModel: ResumenViewModel) {
+internal fun FormularioCliente(viewModel: RegistroViewModel) {
     val errorNombre by viewModel.errorNombre.observeAsState()
     val errorContacto by viewModel.errorContacto.observeAsState()
     val errorCorreo by viewModel.errorCorreo.observeAsState()
@@ -73,6 +73,7 @@ internal fun FormularioCliente(viewModel: ResumenViewModel) {
             )
 
             ZonaDropdown(
+                zonas = viewModel.zonas,
                 zona = zona,
                 error = errorZona,
                 onZonaSeleccionada = { zona = it }

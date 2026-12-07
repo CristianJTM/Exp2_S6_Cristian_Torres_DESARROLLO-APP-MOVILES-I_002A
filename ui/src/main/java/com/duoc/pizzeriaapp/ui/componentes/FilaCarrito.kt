@@ -20,7 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.duoc.pizzeriaapp.modelo.ItemPedido
-import com.duoc.pizzeriaapp.utils.RANGO_CANTIDAD_PERMITIDA
 
 // Fila del carrito: nombre + stepper [-][cantidad][+].
 @Composable
@@ -28,7 +27,7 @@ internal fun FilaCarrito(
     item: ItemPedido,
     onIncrementar: () -> Unit,
     onDecrementar: () -> Unit,
-    onCambiarCantidad: (String) -> Unit
+    onCambiarCantidad: (String) -> Int?
 ) {
     var texto by rememberSaveable(item.producto.nombre) {
         mutableStateOf(item.cantidad.toString())
@@ -55,19 +54,11 @@ internal fun FilaCarrito(
         OutlinedTextField(
             value = texto,
             onValueChange = { nuevo ->
+                // Solo se filtra el tipo de entrada. El ViewModel aplica el
+                // rango y devuelve la cantidad real, que se refleja en el campo.
                 if (nuevo.all { it.isDigit() }) {
-                    texto = nuevo
-                    val numero = nuevo.toIntOrNull()
-                    if (numero != null) {
-                        val cantidad = numero.coerceIn(
-                            RANGO_CANTIDAD_PERMITIDA.first,
-                            RANGO_CANTIDAD_PERMITIDA.last
-                        )
-                        if (cantidad != numero) {
-                            texto = cantidad.toString()
-                        }
-                        onCambiarCantidad(cantidad.toString())
-                    }
+                    val cantidadAplicada = onCambiarCantidad(nuevo)
+                    texto = cantidadAplicada?.toString() ?: nuevo
                 }
             },
             singleLine = true,

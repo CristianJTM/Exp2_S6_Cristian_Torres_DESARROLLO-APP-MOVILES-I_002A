@@ -1,197 +1,133 @@
 # PizzeriaApp
 
-Aplicación Android (Kotlin + Jetpack Compose) de la **Semana 6**, con mejoras
-posteriores de usabilidad. Parte de la migración del sistema de pizzería de
-consola (semanas 1-3) a Android (semana 4), quedó modularizada en la semana 5 y
-en la semana 6 incorpora **navegación entre pantallas, animaciones y gestión de
-pedidos**.
-
-La app permite consultar el resumen de la pizzería, ver clientes y productos,
-armar un pedido con carrito y administrar el estado de los pedidos.
+Aplicación Android (Kotlin + Jetpack Compose) de la **Semana 7**: reestructuración
+del proyecto siguiendo el patrón **MVVM**, con capa de **repositorios** (interfaces)
+y aplicación de **SOLID** y **KISS**.
 
 ## Estado
 
-Semana 6 completada, más mejoras de UX:
+Semana 7: reestructuración arquitectónica sobre la base funcional de las semanas
+4-6 (animaciones, menú, progreso, formularios, carrito, estados de pedido). No se
+agregó funcionalidad nueva de negocio; el objetivo es la calidad y organización
+del código.
 
-- Navegación entre 4 pantallas **sin Navigation Compose** (estado simple) con
-  transiciones **Fade In/Out** (`AnimatedVisibility`).
-- Menú desplegable en la `TopAppBar` e indicador de progreso con mensaje
-  contextual al cambiar de pantalla.
-- Formularios de cliente y pedido mejorados (validación por campo, combos,
-  carrito con selector de cantidad y selección de cliente).
-- Estados de pedido con opción de **marcar como enviado** y separación entre
-  activos e historial.
+## Patrón MVVM aplicado
 
-El proyecto compila (`./gradlew assembleDebug`) y los tests pasan
-(`./gradlew test`). Esta versión vive en `main`.
-
-## Requisitos
-
-- Android Studio con AGP 9.5.1, Gradle 9.6 y Kotlin 2.2.10.
-- JDK 11 o superior.
-- Emulador o dispositivo con Android 7.0 (API 24) o superior.
-  Se recomienda **API 26+** porque el dominio usa `java.time.LocalDate`
-  (el módulo `:app` tiene habilitado *core library desugaring*).
-
-## Cómo ejecutar
-
-1. Abrir el proyecto en Android Studio.
-2. Esperar la sincronización de Gradle.
-3. Seleccionar el módulo `app` y presionar **Run** en un emulador o dispositivo.
-
-Por línea de comandos:
-
-```
-./gradlew assembleDebug     # genera app/build/outputs/apk/debug/app-debug.apk
-./gradlew installDebug      # instala en el emulador o dispositivo conectado
-./gradlew test              # ejecuta las pruebas unitarias de todos los módulos
-```
-
-## Funcionalidades
-
-### Navegación y presentación
-- `TopAppBar` con ícono de menú que abre un **dropdown** con 4 opciones:
-  **Resumen, Clientes, Productos y Pedidos** (cada una con su ícono).
-- La navegación se resuelve con un `enum` (`Pantalla`) y un
-  `NavegacionViewModel`, sin librerías de routing.
-- Cada pantalla se envuelve en `AnimatedVisibility` con `fadeIn`/`fadeOut`.
-- Al cambiar de pantalla se muestra un `CircularProgressIndicator` con un
-  mensaje contextual ("Cargando clientes...", "Generando resumen de pedidos...",
-  etc.) mientras una corrutina (`delay` en `viewModelScope`) simula la carga.
-
-### Resumen
-- Saludo exacto **"Bienvenidos a la mejor pizzería de la ciudad"** (`Greeting`).
-- Tarjeta con total de clientes, total de pedidos y último cliente
-  (`ResumenViewModel` + `LiveData`).
-- **Registrar cliente**:
-  - Validación **por campo** (el error se marca solo en la casilla inválida;
-    el formulario no se borra si algo falla).
-  - La **zona** es un desplegable con las opciones fijas **Centro / Norte / Sur**.
-- **Registrar pedido**:
-  - **Selector de cliente** mediante una hoja inferior (`ModalBottomSheet`) con
-    búsqueda por nombre, correo o zona.
-  - **Producto** como desplegable (nombre y precio).
-  - **Carrito** con stepper: botón `-`, cantidad editable y botón `+`.
-    Si la cantidad es 1, el botón `-` quita el producto de la lista.
-  - El botón **Registrar pedido** envía todos los ítems del carrito como un
-    único pedido del cliente seleccionado.
-
-### Clientes
-- Lista de solo lectura con nombre, zona, correo y teléfono de cada cliente.
-
-### Productos
-- Lista de solo lectura con nombre, categoría y precio de cada producto.
-
-### Pedidos
-- Sección **Activos** con botón **Marcar enviado** en cada pedido.
-- Al marcarlo, el pedido pasa a estado **Enviado** y se mueve a la sección
-  **Enviados** (historial) en la parte inferior.
-- Estados disponibles: `EN_PREPARACION`, `LISTO`, `EN_CAMINO` y `ENVIADO`.
+| Componente | Dónde vive | Qué contiene |
+|---|---|---|
+| **Model** | `:datos` + `:repositorio` | Entidades de dominio, lógica de negocio (`:datos`) y la abstracción de acceso a datos vía interfaces (`:repositorio`) |
+| **ViewModel** | `:ui/viewmodel/` | `MainViewModel`, `RegistroViewModel`, `ConsultaViewModel`, `ClientesViewModel`, `PedidosViewModel`, `NavegacionViewModel` |
+| **View** | `:ui/pantallas/` y `:ui/componentes/` | Composables de Jetpack Compose, sin lógica de negocio |
 
 ## Estructura modular
 
 ```
 PizzeriaApp/
-├── app/          # :app — host mínimo: MainActivity (tema + pantalla)
+├── app/          # :app — host mínimo
 ├── utilidades/   # :utilidades — Kotlin/JVM puro
-├── datos/        # :datos — Kotlin/JVM puro
-└── ui/           # :ui — Android library con Compose
+├── datos/        # :datos — Kotlin/JVM puro (entidades + lógica de negocio)
+├── repositorio/  # :repositorio — Kotlin/JVM puro (interfaces + implementaciones)
+└── ui/           # :ui — Android library con Compose (Views + ViewModels)
 ```
 
-Cadena de dependencias entre módulos:
+Dependencias reales entre módulos:
 
 ```
-:app  →  :ui  →  :datos  →  :utilidades
+:app → :ui → :repositorio → :datos → :utilidades
+              └──────────────→ :utilidades   (formateo y validaciones)
 ```
 
-### `:utilidades` (Kotlin puro, sin Android)
+`:ui` declara `api(project(":repositorio"))` y `implementation(project(":utilidades"))`.
+Ya **no** declara dependencia directa de `:datos`: las entidades llegan por
+`:repositorio`, que las expone con `api(project(":datos"))`. La configuración `api`
+también permite que el `androidTest` de `:app` instancie los ViewModels con
+`RepositorioProvider`.
 
-`utilidades/src/main/java/com/duoc/pizzeriaapp/utils/`
+### `:repositorio` (Kotlin puro, nuevo esta semana)
 
-- `Constantes.kt`, `SecuenciaPedidos.kt`, `Vigencia.kt`, `Calculos.kt`,
-  `Formato.kt`, `Validaciones.kt`, `Reflexion.kt`.
-- Solo lógica que **no depende del modelo**: constantes, cálculos, formateo,
-  validaciones y vigencia.
+`repositorio/src/main/java/com/duoc/pizzeriaapp/repositorio/`
 
-### `:datos` (Kotlin puro, sin Android)
+- **Interfaces**:
+  - `ClienteRepositorio`: `listar(): List<Cliente>` y `registrar(cliente: Cliente): Cliente`
+    (la API real de `Pizzeria` nunca devuelve null al registrar).
+  - `ProductoRepositorio`: `listar(): List<Producto>`.
+  - `PedidoRepositorio`: `listar(): List<Pedido>`,
+    `registrar(cliente, items, notas): Pedido?` y `marcarEnviado(pedido): Boolean`.
+- **Implementaciones**: `PizzeriaClienteRepositorio`, `PizzeriaProductoRepositorio`
+  y `PizzeriaPedidoRepositorio`. Envuelven `DatosDemo.instancia` (`Pizzeria`) de
+  `:datos` y son el único código fuera de `:datos` que conoce esa clase. Cada una
+  permite inyectar una `Pizzeria` distinta para las pruebas.
+- **Punto de ensamblado**: `RepositorioProvider` expone las tres instancias
+  tipadas por interfaz (`clientes`, `productos`, `pedidos`), compartiendo la misma
+  fuente. Inyección manual, sin Hilt/Koin.
 
-`datos/src/main/java/com/duoc/pizzeriaapp/`
+Solo se envolvieron las operaciones que los ViewModels usan realmente. El resto
+de la API de `Pizzeria` (`verificarDisponibilidad`, `asignarRepartidor`,
+`obtenerPedido`, `generarReporte`, etc.) permanece en `:datos` sin pasar por la
+capa de repositorios.
 
-- `modelo/` — Cliente, Producto, Pizza, Combo, Bebida, Pedido, ItemPedido,
-  EstadoPedido, CategoriaProducto, Usuario, Repartidor, Promocionable.
-- `servicio/` — Catalogo, Inventario, Pizzeria, Promocion, Promociones,
-  DatosDemo (fuente única de los datos de demostración).
-- `datos/DatosUtil.kt` — `calcularSubtotal` y `Producto.detallarProducto`,
-  utilidades que sí dependen del modelo.
-- `Pizzeria` expone `listarClientes()`, `listarPedidos()`, `marcarEnviado()`,
-  entre otros. `EstadoPedido` incluye el estado terminal `ENVIADO`.
+### `:datos` (sin cambios de API pública)
 
-### `:ui` (Android library con Compose)
+Mismo contenido que la semana 6: `modelo/`, `servicio/` (incluido `DatosDemo`),
+`DatosUtil.kt`. No se modifica su API. `leerResumen()` sigue existiendo, aunque
+`:ui` ya no lo usa: `MainViewModel` calcula los totales desde los repositorios.
+
+### `:ui` (reestructurado)
 
 `ui/src/main/java/com/duoc/pizzeriaapp/ui/`
 
-- `ResumenScreen.kt` — host delgado: `Scaffold`, `TopAppBar`, transiciones
-  `AnimatedVisibility` y montaje de la pantalla activa.
-- `navegacion/` — `Pantalla`, `NavegacionViewModel` (estado y carga simulada) y
-  `MenuNavegacion` (dropdown de la `TopAppBar`).
-- `pantallas/` — `PantallaResumen` (saludo, resumen y formularios) y las listas
-  de solo lectura `PantallaClientes`, `PantallaProductos` y `PantallaPedidos`
-  (Activos/Enviados + marcar enviado).
-- `componentes/` — `Greeting`, `ZonaDropdown`, `ProductoDropdown`,
-  `SelectorCliente` y `FilaCarrito`.
-- `viewmodel/` — `ResumenViewModel` (resumen, validación por campo, carrito y
-  estado `registrando`), `PedidosViewModel`, `ClientesViewModel` y
-  `ProductosViewModel`.
-- `theme/` — Color, Theme y Type de Compose.
+- `viewmodel/`
+  - `MainViewModel`: solo totales (`totalClientes`, `totalPedidos`,
+    `nombreUltimoCliente`) y `actualizar()`. Depende de `ClienteRepositorio` y
+    `PedidoRepositorio`.
+  - `RegistroViewModel`: formularios de cliente y pedido/carrito (validación por
+    campo, carrito, selección de cliente, mensajes, flag de registro). Depende de
+    `ClienteRepositorio`, `ProductoRepositorio` y `PedidoRepositorio`. Expone
+    además `zonas` y, tras un registro exitoso, invoca el callback
+    `alCambiarDatos` para que `MainViewModel.actualizar()` refresque los totales.
+  - `ConsultaViewModel`: listado de productos (`ProductoRepositorio`).
+  - `ClientesViewModel`: listado de clientes (`ClienteRepositorio`).
+  - `PedidosViewModel`: pedidos agrupados en `pedidosActivos` y
+    `pedidosEnviados` (`PedidoRepositorio`), más `marcarEnviado()`.
+  - `NavegacionViewModel`: navegación y carga simulada, sin repositorio.
+- `pantallas/` — Composables que reciben los ViewModels y renderizan su estado.
+  La lógica de dominio quedó fuera: el rango de cantidades se aplica en
+  `RegistroViewModel.actualizarCantidad`, el agrupamiento de pedidos en
+  `PedidosViewModel` y las zonas en `RegistroViewModel`.
+- `navegacion/`, `componentes/`, `theme/` — sin cambios de rol respecto a la
+  semana 6.
+- Todos los ViewModels con constructor se crean con `viewModel { ... }` y
+  `RepositorioProvider` como parámetro por defecto de cada pantalla.
 
-Las pantallas no acceden a `DatosDemo`: la fuente única se consume solo desde
-los ViewModels de `:ui`.
+## Principios aplicados
 
-Namespace propio del módulo: `com.duoc.pizzeriaapp.ui`.
-
-### `:app` (aplicación Android)
-
-`app/src/main/java/com/duoc/pizzeriaapp/`
-
-- `MainActivity.kt` — solo host: aplica el tema y monta `ResumenScreen` de
-  `:ui`. No contiene lógica de negocio ni crea datos.
-
-## Dependencias
-
-Las versiones se centralizan en `gradle/libs.versions.toml`. Además de lo de la
-semana 4 se agregaron: `lifecycle-viewmodel-ktx`, `lifecycle-livedata-ktx`,
-`lifecycle-viewmodel-compose`, `androidx.compose.runtime:runtime-livedata`,
-`kotlinx-coroutines` (core/android) y `androidx.compose.material:material-icons-core`
-(íconos del menú; no se usa `material-icons-extended`).
+- **SRP** — cada clase de `:repositorio` y cada ViewModel tiene una única razón
+  de cambio (acceso a un tipo de dato, o presentación de una pantalla).
+- **Inversión de dependencias (parte de SOLID)** — los ViewModels dependen de
+  interfaces (`ClienteRepositorio`, etc.), nunca de `Pizzeria`, `DatosDemo` ni de
+  las implementaciones concretas.
+- **KISS** — sin librerías de inyección de dependencias, sin Navigation Compose;
+  las Views permanecen composables simples sin lógica propia.
 
 ## Pruebas
 
 ```
-./gradlew test                       # unitarias JVM (:utilidades, :datos)
-./gradlew connectedDebugAndroidTest  # instrumentadas (:app, requiere emulador)
+./gradlew test                        # unitarias JVM (:utilidades, :datos, :repositorio, :ui)
+./gradlew :app:compileDebugAndroidTestKotlin
+./gradlew connectedDebugAndroidTest   # instrumentadas (:app, requiere emulador)
 ```
 
-- `:utilidades` — cálculos, formato, validaciones y vigencia.
-- `:datos` — `DatosUtil`, `ItemPedido` y `Pizzeria` (incluye `marcarEnviado`,
-  la cadena `EN_PREPARACION -> LISTO -> EN_CAMINO -> ENVIADO` y la terminalidad
-  de `ENVIADO`).
-- `:app` — prueba de ejemplo, `NavegacionInstrumentedTest` (menú → Clientes y
-  validación por campo conservando los datos) y `ProgresoInstrumentedTest`
-  (mensaje de progreso mostrado antes del contenido final).
-
-Las pruebas instrumentadas usan Espresso 3.7.0 y `androidx.test` core/runner
-1.7.0: en Android 17 (API 37) las versiones anteriores fallan porque llaman a
-`InputManager.getInstance`, ya eliminado.
+- `:repositorio`: `RepositoriosTest` cubre listar/registrar clientes, catálogo,
+  registro de pedidos y transición a enviado, además del provider compartido.
+- `:ui`: `MainViewModelTest`, `RegistroViewModelTest`, `ConsultaViewModelTest`,
+  `ClientesViewModelTest` y `PedidosViewModelTest` usan fakes en memoria
+  (`RepositoriosFake`) junto con `MainDispatcherRule` e `InstantTaskExecutorRule`.
+- `:app` conserva sus pruebas instrumentadas de navegación y progreso; los
+  ViewModels del test de progreso se construyen con `RepositorioProvider`.
 
 ## Notas
 
-- Las clases de dominio no leen ni escriben en consola: reciben parámetros y
-  devuelven `String`, `Boolean` o valores normalizados.
-- `:utilidades` y `:datos` son módulos Kotlin puros (JVM); solo `:ui` y `:app`
-  son módulos Android.
-- `DatosDemo` sigue siendo la fuente única de los datos de demostración; los
-  `ViewModel` de `:ui` la consumen y no recrean datos.
-- La navegación **no** usa Navigation Compose: se resuelve con estado simple +
-  `AnimatedVisibility`, como pide la pauta.
-- Se requiere API 26+ en ejecución por el uso de `java.time.LocalDate`
-  (`:app` aplica desugaring para API 24/25).
+- `DatosDemo` sigue siendo la fuente única de datos de demostración, ahora
+  accedida solo a través de `:repositorio` (fuera de `:datos`).
+- Se requiere API 26+ en ejecución por `java.time.LocalDate` (`:app` aplica
+  desugaring para API 24/25) — sin cambios respecto a semanas anteriores.

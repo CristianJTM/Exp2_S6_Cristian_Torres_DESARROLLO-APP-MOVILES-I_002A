@@ -9,7 +9,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 // Estado de navegación entre pantallas y carga simulada con corrutina.
-// Usa LiveData para mantener el mismo patrón que ResumenViewModel (semana 5).
+// Usa LiveData para mantener el mismo patrón que los ViewModels de datos (semana 5).
 // retardoCargaMs permite ampliar la carga en pruebas instrumentadas.
 class NavegacionViewModel(private val retardoCargaMs: Long = 400) : ViewModel() {
 

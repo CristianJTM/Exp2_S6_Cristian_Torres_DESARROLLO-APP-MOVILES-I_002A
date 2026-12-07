@@ -7,9 +7,9 @@ import androidx.lifecycle.viewModelScope
 import com.duoc.pizzeriaapp.modelo.Cliente
 import com.duoc.pizzeriaapp.modelo.ItemPedido
 import com.duoc.pizzeriaapp.modelo.Producto
-import com.duoc.pizzeriaapp.servicio.DatosDemo
-import com.duoc.pizzeriaapp.servicio.Pizzeria
-import com.duoc.pizzeriaapp.servicio.leerResumen
+import com.duoc.pizzeriaapp.repositorio.ClienteRepositorio
+import com.duoc.pizzeriaapp.repositorio.PedidoRepositorio
+import com.duoc.pizzeriaapp.repositorio.ProductoRepositorio
 import com.duoc.pizzeriaapp.utils.RANGO_CANTIDAD_PERMITIDA
 import com.duoc.pizzeriaapp.utils.normalizarTelefono
 import com.duoc.pizzeriaapp.utils.validarCorreo
@@ -17,14 +17,14 @@ import com.duoc.pizzeriaapp.utils.validarTextoObligatorio
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-// ViewModel del resumen: lee desde la fuente única (DatosDemo), no recrea datos.
-class ResumenViewModel : ViewModel() {
+// Formularios de cliente y pedido/carrito: una sola responsabilidad de registro.
+class RegistroViewModel(
+    private val clienteRepositorio: ClienteRepositorio,
+    private val productoRepositorio: ProductoRepositorio,
+    private val pedidoRepositorio: PedidoRepositorio,
+    private val alCambiarDatos: () -> Unit = {}
+) : ViewModel() {
 
-    private val pizzeria: Pizzeria = DatosDemo.instancia
-
-    private val _totalClientes = MutableLiveData(0)
-    private val _totalPedidos = MutableLiveData(0)
-    private val _nombreUltimoCliente = MutableLiveData("Sin clientes")
     private val _mensaje = MutableLiveData<String?>(null)
 
     // Errores por campo del formulario de cliente (null = campo válido).
@@ -43,9 +43,6 @@ class ResumenViewModel : ViewModel() {
     // Evita registrar dos veces el mismo pedido mientras se procesa.
     private val _registrando = MutableLiveData(false)
 
-    val totalClientes: LiveData<Int> = _totalClientes
-    val totalPedidos: LiveData<Int> = _totalPedidos
-    val nombreUltimoCliente: LiveData<String> = _nombreUltimoCliente
     val mensaje: LiveData<String?> = _mensaje
     val errorNombre: LiveData<String?> = _errorNombre
     val errorContacto: LiveData<String?> = _errorContacto
@@ -56,33 +53,17 @@ class ResumenViewModel : ViewModel() {
     val clienteSeleccionado: LiveData<Cliente?> = _clienteSeleccionado
     val registrando: LiveData<Boolean> = _registrando
 
-    // Catálogo de solo lectura que consume la UI (no accede a DatosDemo directamente).
-    val productos: List<Producto> = pizzeria.productos
+    // Zonas de reparto válidas para el formulario.
+    val zonas: List<String> = listOf("Centro", "Norte", "Sur")
+
+    // Catálogo de solo lectura que consume el formulario de pedido.
+    val productos: List<Producto> = productoRepositorio.listar()
 
     init {
         // Carga inicial de clientes; por defecto queda elegido el último registrado.
-        val clientesIniciales = pizzeria.listarClientes()
+        val clientesIniciales = clienteRepositorio.listar()
         _clientes.value = clientesIniciales
         _clienteSeleccionado.value = clientesIniciales.lastOrNull()
-        actualizar()
-    }
-
-    // Relee la Pizzeria en segundo plano y publica el resumen.
-    fun actualizar() {
-        viewModelScope.launch {
-            val resumen = leerResumen()
-            _totalClientes.postValue(resumen.totalClientes)
-            _totalPedidos.postValue(resumen.totalPedidos)
-            _nombreUltimoCliente.postValue(resumen.ultimoCliente)
-
-            // Refresca la lista de clientes y mantiene una selección válida.
-            val clientesActuales = pizzeria.listarClientes()
-            _clientes.postValue(clientesActuales)
-            val seleccionado = _clienteSeleccionado.value
-            if (seleccionado == null || clientesActuales.none { it == seleccionado }) {
-                _clienteSeleccionado.postValue(clientesActuales.lastOrNull())
-            }
-        }
     }
 
     // Elige el cliente que hará el pedido.
@@ -108,9 +89,10 @@ class ResumenViewModel : ViewModel() {
         }
 
         val cliente = Cliente(nombreValido, telefonoValido, correoValido, zonaValida)
-        pizzeria.registrarCliente(cliente)
+        clienteRepositorio.registrar(cliente)
         _mensaje.value = "Cliente registrado: ${cliente.nombre}"
-        actualizar()
+        refrescarClientes()
+        alCambiarDatos()
         return true
     }
 
@@ -145,12 +127,17 @@ class ResumenViewModel : ViewModel() {
     }
 
     // Edición directa de la cantidad: parsea y ajusta al rango permitido.
-    fun actualizarCantidad(producto: Producto, texto: String) {
-        val numero = texto.trim().toIntOrNull() ?: return
+    // Es la única fuente de verdad del rango: devuelve la cantidad que quedó
+    // en el carrito (o null si el texto no es un número) para que la UI muestre
+    // siempre el valor real, incluso cuando el texto escrito se normaliza.
+    fun actualizarCantidad(producto: Producto, texto: String): Int? {
+        val numero = texto.trim().toIntOrNull() ?: return null
         val cantidad = numero.coerceIn(RANGO_CANTIDAD_PERMITIDA.first, RANGO_CANTIDAD_PERMITIDA.last)
-        _carrito.value = _carrito.value.orEmpty().map {
+        val actualizado = _carrito.value.orEmpty().map {
             if (it.producto == producto) it.copy(cantidad = cantidad) else it
         }
+        _carrito.value = actualizado
+        return actualizado.firstOrNull { it.producto == producto }?.cantidad
     }
 
     // Registra todos los ítems del carrito como un único pedido del cliente elegido.
@@ -160,7 +147,7 @@ class ResumenViewModel : ViewModel() {
             return
         }
 
-        val cliente = _clienteSeleccionado.value ?: pizzeria.listarClientes().lastOrNull()
+        val cliente = _clienteSeleccionado.value ?: clienteRepositorio.listar().lastOrNull()
         if (cliente == null) {
             _mensaje.value = "Primero registra un cliente."
             return
@@ -174,13 +161,13 @@ class ResumenViewModel : ViewModel() {
         _registrando.value = true
         viewModelScope.launch {
             try {
-                val pedido = pizzeria.registrarPedido(cliente, items, "Pedido desde la app")
+                val pedido = pedidoRepositorio.registrar(cliente, items, "Pedido desde la app")
                 if (pedido == null) {
                     _mensaje.value = "No se pudo registrar el pedido: inventario insuficiente."
                 } else {
                     _carrito.value = emptyList()
                     _mensaje.value = "Pedido #${pedido.id} registrado para ${cliente.nombre}."
-                    actualizar()
+                    alCambiarDatos()
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -189,6 +176,16 @@ class ResumenViewModel : ViewModel() {
             } finally {
                 _registrando.value = false
             }
+        }
+    }
+
+    // Refresca la lista de clientes y mantiene una selección válida.
+    private fun refrescarClientes() {
+        val clientesActuales = clienteRepositorio.listar()
+        _clientes.value = clientesActuales
+        val seleccionado = _clienteSeleccionado.value
+        if (seleccionado == null || clientesActuales.none { it == seleccionado }) {
+            _clienteSeleccionado.value = clientesActuales.lastOrNull()
         }
     }
 

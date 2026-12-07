@@ -1,0 +1,119 @@
+package com.duoc.pizzeriaapp.repositorio
+
+import com.duoc.pizzeriaapp.modelo.Bebida
+import com.duoc.pizzeriaapp.modelo.Cliente
+import com.duoc.pizzeriaapp.modelo.EstadoPedido
+import com.duoc.pizzeriaapp.modelo.ItemPedido
+import com.duoc.pizzeriaapp.servicio.Catalogo
+import com.duoc.pizzeriaapp.servicio.Inventario
+import com.duoc.pizzeriaapp.servicio.Pizzeria
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class RepositoriosTest {
+
+    // Pizzeria aislada: una bebida no descuenta ingredientes.
+    private fun crearPizzeria(): Pizzeria {
+        val catalogo = Catalogo()
+        catalogo.agregar(Bebida("Bebida Cola 1.5L", 2990.0))
+        return Pizzeria(catalogo.listar(), Inventario(mapOf("Masa" to 10)), emptyList())
+    }
+
+    private fun crearCliente(nombre: String = "Ana"): Cliente =
+        Cliente(nombre, "+56 9 5555 1111", "ana@demo.com", "Centro")
+
+    @Test
+    fun `cliente repositorio lista y registra sobre la misma fuente`() {
+        val repositorio = PizzeriaClienteRepositorio(crearPizzeria())
+
+        assertTrue(repositorio.listar().isEmpty())
+        val registrado = repositorio.registrar(crearCliente())
+
+        assertEquals("Ana", registrado.nombre)
+        assertEquals(1, repositorio.listar().size)
+    }
+
+    @Test
+    fun `cliente repositorio devuelve el existente sin duplicar`() {
+        val repositorio = PizzeriaClienteRepositorio(crearPizzeria())
+        val cliente = crearCliente()
+
+        val primero = repositorio.registrar(cliente)
+        val segundo = repositorio.registrar(crearCliente())
+
+        assertTrue(primero === segundo)
+        assertEquals(1, repositorio.listar().size)
+    }
+
+    @Test
+    fun `producto repositorio lista el catalogo`() {
+        val repositorio = PizzeriaProductoRepositorio(crearPizzeria())
+
+        val productos = repositorio.listar()
+
+        assertEquals(1, productos.size)
+        assertEquals("Bebida Cola 1.5L", productos.first().nombre)
+    }
+
+    @Test
+    fun `pedido repositorio registra y lista`() {
+        val pizzeria = crearPizzeria()
+        val repositorio = PizzeriaPedidoRepositorio(pizzeria)
+        val cliente = pizzeria.registrarCliente(crearCliente())
+
+        val pedido = repositorio.registrar(
+            cliente,
+            listOf(ItemPedido(pizzeria.productos.first(), 1)),
+            "demo"
+        )
+
+        assertNotNull(pedido)
+        assertEquals(1, repositorio.listar().size)
+    }
+
+    @Test
+    fun `pedido repositorio rechaza carrito vacio`() {
+        val pizzeria = crearPizzeria()
+        val repositorio = PizzeriaPedidoRepositorio(pizzeria)
+        val cliente = pizzeria.registrarCliente(crearCliente())
+
+        assertNull(repositorio.registrar(cliente, emptyList(), null))
+    }
+
+    @Test
+    fun `pedido repositorio marca enviado solo con transicion valida`() {
+        val pizzeria = crearPizzeria()
+        val repositorio = PizzeriaPedidoRepositorio(pizzeria)
+        val cliente = pizzeria.registrarCliente(crearCliente())
+        val pedido = repositorio.registrar(
+            cliente,
+            listOf(ItemPedido(pizzeria.productos.first(), 1)),
+            null
+        )
+        assertNotNull(pedido)
+
+        val registrado = requireNotNull(pedido)
+        assertTrue(repositorio.marcarEnviado(registrado))
+        assertEquals(EstadoPedido.ENVIADO, registrado.estado)
+        assertFalse(repositorio.marcarEnviado(registrado))
+    }
+
+    @Test
+    fun `provider comparte la misma fuente entre repositorios`() {
+        val cliente = Cliente("Provider Demo", "+56 9 5555 9999", "provider@demo.com", "Sur")
+        RepositorioProvider.clientes.registrar(cliente)
+
+        assertTrue(RepositorioProvider.clientes.listar().contains(cliente))
+        // El mismo cliente es válido para registrar un pedido por el otro repositorio.
+        val pedido = RepositorioProvider.pedidos.registrar(
+            cliente,
+            listOf(ItemPedido(RepositorioProvider.productos.listar().first(), 1)),
+            "provider"
+        )
+        assertNotNull(pedido)
+    }
+}

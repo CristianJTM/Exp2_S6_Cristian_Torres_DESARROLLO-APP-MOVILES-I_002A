@@ -4,13 +4,12 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import com.duoc.pizzeriaapp.modelo.Cliente
-import com.duoc.pizzeriaapp.servicio.DatosDemo
-import com.duoc.pizzeriaapp.servicio.Pizzeria
+import com.duoc.pizzeriaapp.repositorio.ClienteRepositorio
 
 // Lista de clientes para la pantalla de solo lectura.
-class ClientesViewModel : ViewModel() {
-
-    private val pizzeria: Pizzeria = DatosDemo.instancia
+class ClientesViewModel(
+    private val clienteRepositorio: ClienteRepositorio
+) : ViewModel() {
 
     private val _clientes = MutableLiveData<List<Cliente>>(emptyList())
     val clientes: LiveData<List<Cliente>> = _clientes
@@ -19,8 +18,8 @@ class ClientesViewModel : ViewModel() {
         actualizar()
     }
 
-    // Relee la fuente unica al entrar para reflejar clientes nuevos.
+    // Relee la fuente al entrar para reflejar clientes nuevos.
     fun actualizar() {
-        _clientes.value = pizzeria.listarClientes()
+        _clientes.value = clienteRepositorio.listar()
     }
 }

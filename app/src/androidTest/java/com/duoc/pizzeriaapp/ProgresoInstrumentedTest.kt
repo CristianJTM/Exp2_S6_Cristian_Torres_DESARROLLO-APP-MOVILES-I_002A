@@ -8,11 +8,13 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.runtime.remember
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.duoc.pizzeriaapp.repositorio.RepositorioProvider
 import com.duoc.pizzeriaapp.ui.ResumenScreen
 import com.duoc.pizzeriaapp.ui.navegacion.NavegacionViewModel
 import com.duoc.pizzeriaapp.ui.theme.PizzeriaAppTheme
+import com.duoc.pizzeriaapp.ui.viewmodel.MainViewModel
 import com.duoc.pizzeriaapp.ui.viewmodel.PedidosViewModel
-import com.duoc.pizzeriaapp.ui.viewmodel.ResumenViewModel
+import com.duoc.pizzeriaapp.ui.viewmodel.RegistroViewModel
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -31,11 +33,27 @@ class ProgresoInstrumentedTest {
             PizzeriaAppTheme {
                 // Los ViewModels se crean en el hilo principal (composición).
                 val navegacionViewModel = remember { NavegacionViewModel(retardoCargaMs = 2_000) }
-                val resumenViewModel = remember { ResumenViewModel() }
-                val pedidosViewModel = remember { PedidosViewModel() }
+                val mainViewModel = remember {
+                    MainViewModel(
+                        clienteRepositorio = RepositorioProvider.clientes,
+                        pedidoRepositorio = RepositorioProvider.pedidos
+                    )
+                }
+                val registroViewModel = remember {
+                    RegistroViewModel(
+                        clienteRepositorio = RepositorioProvider.clientes,
+                        productoRepositorio = RepositorioProvider.productos,
+                        pedidoRepositorio = RepositorioProvider.pedidos,
+                        alCambiarDatos = mainViewModel::actualizar
+                    )
+                }
+                val pedidosViewModel = remember {
+                    PedidosViewModel(RepositorioProvider.pedidos)
+                }
                 ResumenScreen(
                     navegacionViewModel = navegacionViewModel,
-                    resumenViewModel = resumenViewModel,
+                    mainViewModel = mainViewModel,
+                    registroViewModel = registroViewModel,
                     pedidosViewModel = pedidosViewModel
                 )
             }

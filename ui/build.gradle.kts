@@ -26,7 +26,9 @@ android {
 }
 
 dependencies {
-    implementation(project(":datos"))
+    // api: los constructores de los ViewModels exponen tipos de :repositorio
+    // (también para el androidTest de :app).
+    api(project(":repositorio"))
     implementation(project(":utilidades"))
 
     implementation(platform(libs.androidx.compose.bom))
@@ -42,6 +44,10 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
 
     implementation(libs.kotlinx.coroutines.android)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.androidx.arch.core.testing)
+    testImplementation(libs.kotlinx.coroutines.test)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
 }
