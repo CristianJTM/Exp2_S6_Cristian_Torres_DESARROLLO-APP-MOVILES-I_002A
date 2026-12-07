@@ -18,19 +18,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.duoc.pizzeriaapp.modelo.Producto
-import com.duoc.pizzeriaapp.ui.viewmodel.ProductosViewModel
+import com.duoc.pizzeriaapp.repositorio.RepositorioProvider
+import com.duoc.pizzeriaapp.ui.viewmodel.ConsultaViewModel
 import com.duoc.pizzeriaapp.utils.formatearMonto
 
-// Lista de solo lectura de los productos ya existentes en Pizzeria.productos.
+// Lista de solo lectura de los productos que expone el repositorio.
 @Composable
 fun PantallaProductos(
     modifier: Modifier = Modifier,
-    productosViewModel: ProductosViewModel = viewModel()
+    consultaViewModel: ConsultaViewModel = viewModel {
+        ConsultaViewModel(RepositorioProvider.productos)
+    }
 ) {
-    val productos by productosViewModel.productos.observeAsState(emptyList())
+    val productos by consultaViewModel.productos.observeAsState(emptyList())
 
     // Refresca al entrar a la pantalla.
-    LaunchedEffect(Unit) { productosViewModel.actualizar() }
+    LaunchedEffect(Unit) { consultaViewModel.actualizar() }
 
     if (productos.isEmpty()) {
         Text(
