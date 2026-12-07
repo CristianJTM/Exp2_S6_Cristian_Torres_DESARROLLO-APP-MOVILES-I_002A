@@ -16,15 +16,19 @@ import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.duoc.pizzeriaapp.ui.componentes.Greeting
-import com.duoc.pizzeriaapp.ui.viewmodel.ResumenViewModel
+import com.duoc.pizzeriaapp.ui.viewmodel.MainViewModel
+import com.duoc.pizzeriaapp.ui.viewmodel.RegistroViewModel
 
-// Contenido de Resumen: saludo, resumen y formularios de cliente y pedido.
+// Contenido de Resumen: saludo, totales y formularios de cliente y pedido.
 @Composable
-internal fun PantallaResumen(viewModel: ResumenViewModel) {
-    val totalClientes by viewModel.totalClientes.observeAsState(0)
-    val totalPedidos by viewModel.totalPedidos.observeAsState(0)
-    val nombreUltimoCliente by viewModel.nombreUltimoCliente.observeAsState("Sin clientes")
-    val mensaje by viewModel.mensaje.observeAsState()
+internal fun PantallaResumen(
+    mainViewModel: MainViewModel,
+    registroViewModel: RegistroViewModel
+) {
+    val totalClientes by mainViewModel.totalClientes.observeAsState(0)
+    val totalPedidos by mainViewModel.totalPedidos.observeAsState(0)
+    val nombreUltimoCliente by mainViewModel.nombreUltimoCliente.observeAsState("Sin clientes")
+    val mensaje by registroViewModel.mensaje.observeAsState()
 
     Column(
         modifier = Modifier
@@ -55,7 +59,7 @@ internal fun PantallaResumen(viewModel: ResumenViewModel) {
             )
         }
 
-        FormularioCliente(viewModel)
-        FormularioPedido(viewModel)
+        FormularioCliente(registroViewModel)
+        FormularioPedido(registroViewModel)
     }
 }
