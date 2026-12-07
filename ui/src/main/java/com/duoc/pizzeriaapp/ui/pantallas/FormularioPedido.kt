@@ -20,11 +20,11 @@ import androidx.compose.ui.unit.dp
 import com.duoc.pizzeriaapp.ui.componentes.FilaCarrito
 import com.duoc.pizzeriaapp.ui.componentes.ProductoDropdown
 import com.duoc.pizzeriaapp.ui.componentes.SelectorCliente
-import com.duoc.pizzeriaapp.ui.viewmodel.ResumenViewModel
+import com.duoc.pizzeriaapp.ui.viewmodel.RegistroViewModel
 
 // Formulario de pedido: selector de cliente, catálogo y carrito.
 @Composable
-internal fun FormularioPedido(viewModel: ResumenViewModel) {
+internal fun FormularioPedido(viewModel: RegistroViewModel) {
     val carrito by viewModel.carrito.observeAsState(emptyList())
     val clientes by viewModel.clientes.observeAsState(emptyList())
     val clienteSeleccionado by viewModel.clienteSeleccionado.observeAsState()
