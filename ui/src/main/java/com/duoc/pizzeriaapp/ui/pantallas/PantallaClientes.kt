@@ -18,13 +18,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.duoc.pizzeriaapp.modelo.Cliente
+import com.duoc.pizzeriaapp.repositorio.RepositorioProvider
 import com.duoc.pizzeriaapp.ui.viewmodel.ClientesViewModel
 
 // Lista de solo lectura de los clientes registrados en la fuente única.
 @Composable
 fun PantallaClientes(
     modifier: Modifier = Modifier,
-    clientesViewModel: ClientesViewModel = viewModel()
+    clientesViewModel: ClientesViewModel = viewModel {
+        ClientesViewModel(RepositorioProvider.clientes)
+    }
 ) {
     val clientes by clientesViewModel.clientes.observeAsState(emptyList())
 
