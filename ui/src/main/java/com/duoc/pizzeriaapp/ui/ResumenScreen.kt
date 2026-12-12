@@ -53,8 +53,7 @@ fun ResumenScreen(
         RegistroViewModel(
             clienteRepositorio = RepositorioProvider.clientes,
             productoRepositorio = RepositorioProvider.productos,
-            pedidoRepositorio = RepositorioProvider.pedidos,
-            alCambiarDatos = mainViewModel::actualizar
+            pedidoRepositorio = RepositorioProvider.pedidos
         )
     },
     pedidosViewModel: PedidosViewModel = viewModel {

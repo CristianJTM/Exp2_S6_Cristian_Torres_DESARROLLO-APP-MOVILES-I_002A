@@ -11,6 +11,10 @@ Semana 7: reestructuración arquitectónica sobre la base funcional de las seman
 agregó funcionalidad nueva de negocio; el objetivo es la calidad y organización
 del código.
 
+Como evolución posterior a la entrega, los repositorios exponen su estado con
+`StateFlow` y los ViewModels lo observan: se eliminaron los refrescos manuales
+(`actualizar()`) y el callback `alCambiarDatos`.
+
 ## Patrón MVVM aplicado
 
 | Componente | Dónde vive | Qué contiene |
@@ -48,15 +52,22 @@ también permite que el `androidTest` de `:app` instancie los ViewModels con
 `repositorio/src/main/java/com/duoc/pizzeriaapp/repositorio/`
 
 - **Interfaces**:
-  - `ClienteRepositorio`: `listar(): List<Cliente>` y `registrar(cliente: Cliente): Cliente`
-    (la API real de `Pizzeria` nunca devuelve null al registrar).
-  - `ProductoRepositorio`: `listar(): List<Producto>`.
-  - `PedidoRepositorio`: `listar(): List<Pedido>`,
+  - `ClienteRepositorio`: `clientes: StateFlow<List<Cliente>>` y
+    `registrar(cliente: Cliente): Cliente` (la API real de `Pizzeria` nunca
+    devuelve null al registrar).
+  - `ProductoRepositorio`: `productos: StateFlow<List<Producto>>`.
+  - `PedidoRepositorio`: `pedidos: StateFlow<List<Pedido>>`,
     `registrar(cliente, items, notas): Pedido?` y `marcarEnviado(pedido): Boolean`.
 - **Implementaciones**: `PizzeriaClienteRepositorio`, `PizzeriaProductoRepositorio`
   y `PizzeriaPedidoRepositorio`. Envuelven `DatosDemo.instancia` (`Pizzeria`) de
   `:datos` y son el único código fuera de `:datos` que conoce esa clase. Cada una
   permite inyectar una `Pizzeria` distinta para las pruebas.
+- **Estado observable**: cada implementación mantiene un `MutableStateFlow`
+  privado y publica un `StateFlow` inmutable. `registrar()` y `marcarEnviado()`
+  actualizan el flujo cuando la operación tiene éxito. Como los `Pedido` del
+  dominio se mutan en el lugar, el repositorio de pedidos publica una copia
+  inmutable de cada pedido para que `StateFlow` detecte el cambio de estado; al
+  marcar enviado se resuelve la instancia canónica por `id`.
 - **Punto de ensamblado**: `RepositorioProvider` expone las tres instancias
   tipadas por interfaz (`clientes`, `productos`, `pedidos`), compartiendo la misma
   fuente. Inyección manual, sin Hilt/Koin.
@@ -78,17 +89,18 @@ Mismo contenido que la semana 6: `modelo/`, `servicio/` (incluido `DatosDemo`),
 
 - `viewmodel/`
   - `MainViewModel`: solo totales (`totalClientes`, `totalPedidos`,
-    `nombreUltimoCliente`) y `actualizar()`. Depende de `ClienteRepositorio` y
-    `PedidoRepositorio`.
+    `nombreUltimoCliente`). Combina los flujos de `ClienteRepositorio` y
+    `PedidoRepositorio` y publica los totales sin método de refresco manual.
   - `RegistroViewModel`: formularios de cliente y pedido/carrito (validación por
     campo, carrito, selección de cliente, mensajes, flag de registro). Depende de
-    `ClienteRepositorio`, `ProductoRepositorio` y `PedidoRepositorio`. Expone
-    además `zonas` y, tras un registro exitoso, invoca el callback
-    `alCambiarDatos` para que `MainViewModel.actualizar()` refresque los totales.
-  - `ConsultaViewModel`: listado de productos (`ProductoRepositorio`).
-  - `ClientesViewModel`: listado de clientes (`ClienteRepositorio`).
+    `ClienteRepositorio`, `ProductoRepositorio` y `PedidoRepositorio`. Observa el
+    flujo de clientes para mantener la lista y la selección válida; no usa
+    callbacks ni refrescos manuales. Expone además `zonas`.
+  - `ConsultaViewModel`: listado de productos observando `ProductoRepositorio`.
+  - `ClientesViewModel`: listado de clientes observando `ClienteRepositorio`.
   - `PedidosViewModel`: pedidos agrupados en `pedidosActivos` y
-    `pedidosEnviados` (`PedidoRepositorio`), más `marcarEnviado()`.
+    `pedidosEnviados` a partir del flujo de `PedidoRepositorio`; expone
+    `marcarEnviado()` y `puedeMarcarEnviado()`.
   - `NavegacionViewModel`: navegación y carga simulada, sin repositorio.
 - `pantallas/` — Composables que reciben los ViewModels y renderizan su estado.
   La lógica de dominio quedó fuera: el rango de cantidades se aplica en
@@ -98,6 +110,22 @@ Mismo contenido que la semana 6: `modelo/`, `servicio/` (incluido `DatosDemo`),
   semana 6.
 - Todos los ViewModels con constructor se crean con `viewModel { ... }` y
   `RepositorioProvider` como parámetro por defecto de cada pantalla.
+
+## Flujo reactivo
+
+```
+Pizzeria / DatosDemo (:datos)
+    └── Repositorio (:repositorio)  MutableStateFlow → StateFlow
+            └── ViewModel (:ui)      collect en viewModelScope → LiveData
+                    └── View (:ui)   observeAsState
+```
+
+- Las altas de clientes se reflejan en `MainViewModel`, `ClientesViewModel` y
+  `RegistroViewModel` sin que ninguna pantalla llame a `actualizar()`.
+- Un pedido nuevo o un cambio de estado actualiza automáticamente
+  `MainViewModel` y `PedidosViewModel`.
+- `PantallaPedidos` ya no repite la regla de negocio: consume
+  `PedidosViewModel.puedeMarcarEnviado()`.
 
 ## Principios aplicados
 
@@ -109,6 +137,33 @@ Mismo contenido que la semana 6: `modelo/`, `servicio/` (incluido `DatosDemo`),
 - **KISS** — sin librerías de inyección de dependencias, sin Navigation Compose;
   las Views permanecen composables simples sin lógica propia.
 
+## Evidencias
+
+`Capturas_Semana7/`:
+
+| Archivo | Contenido |
+|---|---|
+| `1. Estructura modular del proyecto en Android Studio.png` | Vista Project con los cinco módulos |
+| `2. Paquete repositorio con interfaces e implementaciones.png` | Interfaces, implementaciones y `RepositorioProvider` |
+| `3. ViewModels de la capa ui.png` | `MainViewModel`, `RegistroViewModel`, `ConsultaViewModel`, etc. |
+| `4. Pedidos con Marcar enviado habilitado y deshabilitado.png` | Regla de habilitación delegada en `PedidosViewModel` |
+| `5. Tests unitarios en verde.png` | Ejecución de la suite unitaria |
+
+Totales de la suite unitaria (`.\gradlew.bat test --rerun-tasks`):
+
+| Módulo | Tests |
+|---|---|
+| `:utilidades` | 14 |
+| `:datos` | 15 |
+| `:repositorio` | 7 |
+| `:ui` | 23 |
+| `:app` | 1 |
+| **Total** | **60 / 60, 0 fallos** |
+
+Pendiente de captura manual (requiere emulador): pantalla Resumen en ejecución,
+carrito con cantidad normalizada (`1 → 0 → 1`) y ejecución de
+`connectedDebugAndroidTest`.
+
 ## Pruebas
 
 ```
@@ -117,11 +172,13 @@ Mismo contenido que la semana 6: `modelo/`, `servicio/` (incluido `DatosDemo`),
 ./gradlew connectedDebugAndroidTest   # instrumentadas (:app, requiere emulador)
 ```
 
-- `:repositorio`: `RepositoriosTest` cubre listar/registrar clientes, catálogo,
-  registro de pedidos y transición a enviado, además del provider compartido.
+- `:repositorio`: `RepositoriosTest` cubre el estado publicado de clientes,
+  catálogo, registro de pedidos, transición a enviado y el provider compartido.
 - `:ui`: `MainViewModelTest`, `RegistroViewModelTest`, `ConsultaViewModelTest`,
   `ClientesViewModelTest` y `PedidosViewModelTest` usan fakes en memoria
-  (`RepositoriosFake`) junto con `MainDispatcherRule` e `InstantTaskExecutorRule`.
+  (`RepositoriosFake`) que publican `StateFlow`, junto con `MainDispatcherRule` e
+  `InstantTaskExecutorRule`. Se verifica que los ViewModels reaccionan a nuevas
+  emisiones sin llamar a métodos de refresco.
 - `:app` conserva sus pruebas instrumentadas de navegación y progreso; los
   ViewModels del test de progreso se construyen con `RepositorioProvider`.
 

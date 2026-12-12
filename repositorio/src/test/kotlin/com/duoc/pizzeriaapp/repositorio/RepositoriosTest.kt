@@ -30,11 +30,11 @@ class RepositoriosTest {
     fun `cliente repositorio lista y registra sobre la misma fuente`() {
         val repositorio = PizzeriaClienteRepositorio(crearPizzeria())
 
-        assertTrue(repositorio.listar().isEmpty())
+        assertTrue(repositorio.clientes.value.isEmpty())
         val registrado = repositorio.registrar(crearCliente())
 
         assertEquals("Ana", registrado.nombre)
-        assertEquals(1, repositorio.listar().size)
+        assertEquals(1, repositorio.clientes.value.size)
     }
 
     @Test
@@ -46,21 +46,21 @@ class RepositoriosTest {
         val segundo = repositorio.registrar(crearCliente())
 
         assertTrue(primero === segundo)
-        assertEquals(1, repositorio.listar().size)
+        assertEquals(1, repositorio.clientes.value.size)
     }
 
     @Test
-    fun `producto repositorio lista el catalogo`() {
+    fun `producto repositorio publica el catalogo`() {
         val repositorio = PizzeriaProductoRepositorio(crearPizzeria())
 
-        val productos = repositorio.listar()
+        val productos = repositorio.productos.value
 
         assertEquals(1, productos.size)
         assertEquals("Bebida Cola 1.5L", productos.first().nombre)
     }
 
     @Test
-    fun `pedido repositorio registra y lista`() {
+    fun `pedido repositorio registra y publica`() {
         val pizzeria = crearPizzeria()
         val repositorio = PizzeriaPedidoRepositorio(pizzeria)
         val cliente = pizzeria.registrarCliente(crearCliente())
@@ -72,7 +72,7 @@ class RepositoriosTest {
         )
 
         assertNotNull(pedido)
-        assertEquals(1, repositorio.listar().size)
+        assertEquals(1, repositorio.pedidos.value.size)
     }
 
     @Test
@@ -82,10 +82,11 @@ class RepositoriosTest {
         val cliente = pizzeria.registrarCliente(crearCliente())
 
         assertNull(repositorio.registrar(cliente, emptyList(), null))
+        assertTrue(repositorio.pedidos.value.isEmpty())
     }
 
     @Test
-    fun `pedido repositorio marca enviado solo con transicion valida`() {
+    fun `pedido repositorio publica el cambio de estado al marcar enviado`() {
         val pizzeria = crearPizzeria()
         val repositorio = PizzeriaPedidoRepositorio(pizzeria)
         val cliente = pizzeria.registrarCliente(crearCliente())
@@ -98,7 +99,10 @@ class RepositoriosTest {
 
         val registrado = requireNotNull(pedido)
         assertTrue(repositorio.marcarEnviado(registrado))
-        assertEquals(EstadoPedido.ENVIADO, registrado.estado)
+        assertEquals(
+            EstadoPedido.ENVIADO,
+            repositorio.pedidos.value.first { it.id == registrado.id }.estado
+        )
         assertFalse(repositorio.marcarEnviado(registrado))
     }
 
@@ -107,13 +111,14 @@ class RepositoriosTest {
         val cliente = Cliente("Provider Demo", "+56 9 5555 9999", "provider@demo.com", "Sur")
         RepositorioProvider.clientes.registrar(cliente)
 
-        assertTrue(RepositorioProvider.clientes.listar().contains(cliente))
+        assertTrue(RepositorioProvider.clientes.clientes.value.contains(cliente))
         // El mismo cliente es válido para registrar un pedido por el otro repositorio.
         val pedido = RepositorioProvider.pedidos.registrar(
             cliente,
-            listOf(ItemPedido(RepositorioProvider.productos.listar().first(), 1)),
+            listOf(ItemPedido(RepositorioProvider.productos.productos.value.first(), 1)),
             "provider"
         )
         assertNotNull(pedido)
+        assertTrue(RepositorioProvider.pedidos.pedidos.value.isNotEmpty())
     }
 }

@@ -27,16 +27,14 @@ class RegistroViewModelTest {
 
     private fun crearViewModel(
         clientes: ClienteRepositorioFake = ClienteRepositorioFake(),
-        pedidos: PedidoRepositorioFake = PedidoRepositorioFake(),
-        alCambiar: () -> Unit = {}
+        pedidos: PedidoRepositorioFake = PedidoRepositorioFake()
     ): RegistroViewModel =
-        RegistroViewModel(clientes, productoRepositorio, pedidos, alCambiar)
+        RegistroViewModel(clientes, productoRepositorio, pedidos)
 
     @Test
-    fun `registrar cliente valido actualiza lista mensaje y notifica`() {
+    fun `registrar cliente valido actualiza lista y mensaje`() {
         val clientes = ClienteRepositorioFake()
-        var cambios = 0
-        val viewModel = crearViewModel(clientes = clientes, alCambiar = { cambios++ })
+        val viewModel = crearViewModel(clientes = clientes)
 
         val exito = viewModel.registrarCliente(
             "Ana",
@@ -46,17 +44,17 @@ class RegistroViewModelTest {
         )
 
         assertTrue(exito)
-        assertEquals(1, clientes.listar().size)
+        assertEquals(1, clientes.clientes.value.size)
         assertEquals("Cliente registrado: Ana", viewModel.mensaje.value)
+        // El flujo del repositorio actualiza la lista y la selección sin refrescos manuales.
         assertEquals(1, viewModel.clientes.value?.size)
-        assertEquals(1, cambios)
+        assertEquals("Ana", viewModel.clienteSeleccionado.value?.nombre)
     }
 
     @Test
     fun `registrar cliente invalido publica error por campo y no registra`() {
         val clientes = ClienteRepositorioFake()
-        var cambios = 0
-        val viewModel = crearViewModel(clientes = clientes, alCambiar = { cambios++ })
+        val viewModel = crearViewModel(clientes = clientes)
 
         val exito = viewModel.registrarCliente("", "123", "correo", "")
 
@@ -65,8 +63,7 @@ class RegistroViewModelTest {
         assertEquals("Teléfono no válido (ej: +56 9 5555 1111).", viewModel.errorContacto.value)
         assertEquals("Correo no válido.", viewModel.errorCorreo.value)
         assertEquals("Selecciona una zona.", viewModel.errorZona.value)
-        assertTrue(clientes.listar().isEmpty())
-        assertEquals(0, cambios)
+        assertTrue(clientes.clientes.value.isEmpty())
     }
 
     @Test
@@ -137,22 +134,19 @@ class RegistroViewModelTest {
     }
 
     @Test
-    fun `registrar pedido exitoso limpia carrito y notifica`() {
+    fun `registrar pedido exitoso limpia carrito y publica`() {
         val pedidos = PedidoRepositorioFake()
-        var cambios = 0
         val viewModel = crearViewModel(
             clientes = ClienteRepositorioFake(listOf(cliente())),
-            pedidos = pedidos,
-            alCambiar = { cambios++ }
+            pedidos = pedidos
         )
         viewModel.agregarAlCarrito(producto)
 
         viewModel.registrarPedidoActual()
 
-        assertEquals(1, pedidos.listar().size)
+        assertEquals(1, pedidos.pedidos.value.size)
         assertTrue(viewModel.carrito.value.isNullOrEmpty())
         assertTrue(viewModel.mensaje.value.orEmpty().startsWith("Pedido #"))
-        assertEquals(1, cambios)
         assertFalse(viewModel.registrando.value ?: true)
     }
 
@@ -160,23 +154,20 @@ class RegistroViewModelTest {
     fun `registrar pedido con inventario insuficiente conserva carrito`() {
         val pedidos = PedidoRepositorioFake()
         pedidos.inventarioInsuficiente = true
-        var cambios = 0
         val viewModel = crearViewModel(
             clientes = ClienteRepositorioFake(listOf(cliente())),
-            pedidos = pedidos,
-            alCambiar = { cambios++ }
+            pedidos = pedidos
         )
         viewModel.agregarAlCarrito(producto)
 
         viewModel.registrarPedidoActual()
 
-        assertEquals(0, pedidos.listar().size)
+        assertEquals(0, pedidos.pedidos.value.size)
         assertEquals(1, viewModel.carrito.value?.size)
         assertEquals(
             "No se pudo registrar el pedido: inventario insuficiente.",
             viewModel.mensaje.value
         )
-        assertEquals(0, cambios)
     }
 
     @Test
@@ -187,7 +178,7 @@ class RegistroViewModelTest {
             clientes = ClienteRepositorioFake(listOf(primero, segundo))
         )
 
-        // El init elige el último registrado.
+        // El flujo inicial elige el último registrado.
         assertEquals(segundo, viewModel.clienteSeleccionado.value)
 
         viewModel.seleccionarCliente(primero)

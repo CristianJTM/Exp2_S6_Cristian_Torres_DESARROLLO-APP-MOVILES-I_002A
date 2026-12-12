@@ -11,7 +11,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.Modifier
@@ -31,9 +30,6 @@ fun PantallaProductos(
     }
 ) {
     val productos by consultaViewModel.productos.observeAsState(emptyList())
-
-    // Refresca al entrar a la pantalla.
-    LaunchedEffect(Unit) { consultaViewModel.actualizar() }
 
     if (productos.isEmpty()) {
         Text(

@@ -11,7 +11,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.Modifier
@@ -30,9 +29,6 @@ fun PantallaClientes(
     }
 ) {
     val clientes by clientesViewModel.clientes.observeAsState(emptyList())
-
-    // Refresca al entrar para incluir clientes registrados desde Resumen.
-    LaunchedEffect(Unit) { clientesViewModel.actualizar() }
 
     if (clientes.isEmpty()) {
         Text(

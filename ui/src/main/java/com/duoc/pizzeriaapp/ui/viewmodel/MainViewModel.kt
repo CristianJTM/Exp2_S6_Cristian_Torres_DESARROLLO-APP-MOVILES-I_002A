@@ -6,12 +6,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.duoc.pizzeriaapp.repositorio.ClienteRepositorio
 import com.duoc.pizzeriaapp.repositorio.PedidoRepositorio
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 // Totales del resumen: única responsabilidad de este ViewModel.
+// Observa los flujos de los repositorios, sin actualizaciones manuales.
 class MainViewModel(
-    private val clienteRepositorio: ClienteRepositorio,
-    private val pedidoRepositorio: PedidoRepositorio
+    clienteRepositorio: ClienteRepositorio,
+    pedidoRepositorio: PedidoRepositorio
 ) : ViewModel() {
 
     private val _totalClientes = MutableLiveData(0)
@@ -23,16 +26,14 @@ class MainViewModel(
     val nombreUltimoCliente: LiveData<String> = _nombreUltimoCliente
 
     init {
-        actualizar()
-    }
-
-    // Relee los repositorios y publica los totales.
-    fun actualizar() {
         viewModelScope.launch {
-            val clientes = clienteRepositorio.listar()
-            _totalClientes.value = clientes.size
-            _totalPedidos.value = pedidoRepositorio.listar().size
-            _nombreUltimoCliente.value = clientes.lastOrNull()?.nombre ?: "Sin clientes"
+            combine(clienteRepositorio.clientes, pedidoRepositorio.pedidos) { clientes, pedidos ->
+                clientes to pedidos
+            }.collect { (clientes, pedidos) ->
+                _totalClientes.value = clientes.size
+                _totalPedidos.value = pedidos.size
+                _nombreUltimoCliente.value = clientes.lastOrNull()?.nombre ?: "Sin clientes"
+            }
         }
     }
 }

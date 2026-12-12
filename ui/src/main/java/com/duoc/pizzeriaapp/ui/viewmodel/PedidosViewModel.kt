@@ -3,11 +3,15 @@ package com.duoc.pizzeriaapp.ui.viewmodel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.duoc.pizzeriaapp.modelo.EstadoPedido
 import com.duoc.pizzeriaapp.modelo.Pedido
 import com.duoc.pizzeriaapp.repositorio.PedidoRepositorio
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 
 // Pedidos agrupados para la pantalla: activos y enviados (historial).
+// Se mantienen sincronizados con el flujo del repositorio.
 class PedidosViewModel(
     private val pedidoRepositorio: PedidoRepositorio
 ) : ViewModel() {
@@ -23,7 +27,9 @@ class PedidosViewModel(
     val mensaje: LiveData<String?> = _mensaje
 
     init {
-        actualizar()
+        viewModelScope.launch {
+            pedidoRepositorio.pedidos.collect { publicarGrupos(it) }
+        }
     }
 
     // Refleja la transición válida hacia ENVIADO definida en el dominio
@@ -33,27 +39,21 @@ class PedidosViewModel(
         pedido.estado == EstadoPedido.EN_PREPARACION ||
             pedido.estado == EstadoPedido.EN_CAMINO
 
-    // Marca el pedido como enviado y recarga la lista solo si la transicion fue valida.
+    // Marca el pedido como enviado; el flujo del repositorio refresca la lista.
     fun marcarEnviado(pedido: Pedido) {
         if (pedidoRepositorio.marcarEnviado(pedido)) {
             _mensaje.value = "Pedido #${pedido.id} marcado como enviado."
-            actualizar()
         } else {
             _mensaje.value = "No se puede marcar como enviado el pedido #${pedido.id}."
         }
     }
 
-    // Limpia el mensaje de la visita anterior y refresca la lista.
+    // Limpia el mensaje de la visita anterior; los datos llegan por el flujo.
     fun alEntrar() {
         _mensaje.value = null
-        actualizar()
     }
 
-    // Relee la fuente unica y publica los grupos activos/enviados.
-    fun actualizar() {
-        // Los enviados quedan al final porque ya no son prioridad.
-        val pedidos = pedidoRepositorio.listar()
-            .sortedBy { if (it.estado == EstadoPedido.ENVIADO) 1 else 0 }
+    private fun publicarGrupos(pedidos: List<Pedido>) {
         _pedidosActivos.value = pedidos.filter { it.estado != EstadoPedido.ENVIADO }
         _pedidosEnviados.value = pedidos.filter { it.estado == EstadoPedido.ENVIADO }
     }

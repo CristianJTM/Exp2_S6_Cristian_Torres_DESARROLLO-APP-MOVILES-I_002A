@@ -35,8 +35,8 @@ fun PantallaPedidos(
     val enviados by pedidosViewModel.pedidosEnviados.observeAsState(emptyList())
     val mensaje by pedidosViewModel.mensaje.observeAsState()
 
-    // Refresca al entrar para reflejar los pedidos registrados desde Resumen
-    // y limpia el mensaje de la visita anterior.
+    // Limpia el mensaje de la visita anterior; la lista llega por el flujo
+    // del repositorio y no requiere refresco manual.
     LaunchedEffect(Unit) { pedidosViewModel.alEntrar() }
 
     Column(

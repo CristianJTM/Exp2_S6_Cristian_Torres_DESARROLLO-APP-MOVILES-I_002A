@@ -11,8 +11,11 @@ class ClientesViewModelTest {
     @get:Rule
     val instantTaskExecutorRule = InstantTaskExecutorRule()
 
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
     @Test
-    fun `publica y refresca la lista de clientes`() {
+    fun `publica y refresca la lista de clientes desde el flujo`() {
         val cliente = Cliente("Ana", "+56 9 5555 1111", "ana@demo.com", "Centro")
         val repositorio = ClienteRepositorioFake(listOf(cliente))
         val viewModel = ClientesViewModel(repositorio)
@@ -21,7 +24,6 @@ class ClientesViewModelTest {
         repositorio.registrar(
             Cliente("Bruno", "+56 9 5555 2222", "bruno@demo.com", "Norte")
         )
-        viewModel.actualizar()
 
         assertEquals(2, viewModel.clientes.value?.size)
         assertEquals("Bruno", viewModel.clientes.value?.last()?.nombre)

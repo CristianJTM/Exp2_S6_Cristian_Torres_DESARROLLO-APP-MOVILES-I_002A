@@ -43,8 +43,7 @@ class ProgresoInstrumentedTest {
                     RegistroViewModel(
                         clienteRepositorio = RepositorioProvider.clientes,
                         productoRepositorio = RepositorioProvider.productos,
-                        pedidoRepositorio = RepositorioProvider.pedidos,
-                        alCambiarDatos = mainViewModel::actualizar
+                        pedidoRepositorio = RepositorioProvider.pedidos
                     )
                 }
                 val pedidosViewModel = remember {
