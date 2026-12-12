@@ -15,14 +15,14 @@ import com.duoc.pizzeriaapp.utils.normalizarTelefono
 import com.duoc.pizzeriaapp.utils.validarCorreo
 import com.duoc.pizzeriaapp.utils.validarTextoObligatorio
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
 // Formularios de cliente y pedido/carrito: una sola responsabilidad de registro.
 class RegistroViewModel(
     private val clienteRepositorio: ClienteRepositorio,
     private val productoRepositorio: ProductoRepositorio,
-    private val pedidoRepositorio: PedidoRepositorio,
-    private val alCambiarDatos: () -> Unit = {}
+    private val pedidoRepositorio: PedidoRepositorio
 ) : ViewModel() {
 
     private val _mensaje = MutableLiveData<String?>(null)
@@ -56,14 +56,21 @@ class RegistroViewModel(
     // Zonas de reparto válidas para el formulario.
     val zonas: List<String> = listOf("Centro", "Norte", "Sur")
 
-    // Catálogo de solo lectura que consume el formulario de pedido.
-    val productos: List<Producto> = productoRepositorio.listar()
+    // Catálogo estático: se toma la instantánea inicial del flujo.
+    val productos: List<Producto> = productoRepositorio.productos.value
 
     init {
-        // Carga inicial de clientes; por defecto queda elegido el último registrado.
-        val clientesIniciales = clienteRepositorio.listar()
-        _clientes.value = clientesIniciales
-        _clienteSeleccionado.value = clientesIniciales.lastOrNull()
+        // Observa la lista de clientes: el repositorio notifica altas y la
+        // selección se mantiene válida sin refrescos manuales.
+        viewModelScope.launch {
+            clienteRepositorio.clientes.collect { actuales ->
+                _clientes.value = actuales
+                val seleccionado = _clienteSeleccionado.value
+                if (seleccionado == null || actuales.none { it == seleccionado }) {
+                    _clienteSeleccionado.value = actuales.lastOrNull()
+                }
+            }
+        }
     }
 
     // Elige el cliente que hará el pedido.
@@ -91,8 +98,6 @@ class RegistroViewModel(
         val cliente = Cliente(nombreValido, telefonoValido, correoValido, zonaValida)
         clienteRepositorio.registrar(cliente)
         _mensaje.value = "Cliente registrado: ${cliente.nombre}"
-        refrescarClientes()
-        alCambiarDatos()
         return true
     }
 
@@ -147,7 +152,7 @@ class RegistroViewModel(
             return
         }
 
-        val cliente = _clienteSeleccionado.value ?: clienteRepositorio.listar().lastOrNull()
+        val cliente = _clienteSeleccionado.value ?: clienteRepositorio.clientes.value.lastOrNull()
         if (cliente == null) {
             _mensaje.value = "Primero registra un cliente."
             return
@@ -167,7 +172,6 @@ class RegistroViewModel(
                 } else {
                     _carrito.value = emptyList()
                     _mensaje.value = "Pedido #${pedido.id} registrado para ${cliente.nombre}."
-                    alCambiarDatos()
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -176,16 +180,6 @@ class RegistroViewModel(
             } finally {
                 _registrando.value = false
             }
-        }
-    }
-
-    // Refresca la lista de clientes y mantiene una selección válida.
-    private fun refrescarClientes() {
-        val clientesActuales = clienteRepositorio.listar()
-        _clientes.value = clientesActuales
-        val seleccionado = _clienteSeleccionado.value
-        if (seleccionado == null || clientesActuales.none { it == seleccionado }) {
-            _clienteSeleccionado.value = clientesActuales.lastOrNull()
         }
     }
 
