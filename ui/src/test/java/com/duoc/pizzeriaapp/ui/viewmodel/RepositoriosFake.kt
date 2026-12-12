@@ -8,44 +8,57 @@ import com.duoc.pizzeriaapp.modelo.Producto
 import com.duoc.pizzeriaapp.repositorio.ClienteRepositorio
 import com.duoc.pizzeriaapp.repositorio.PedidoRepositorio
 import com.duoc.pizzeriaapp.repositorio.ProductoRepositorio
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 // Fakes en memoria para probar los ViewModels sin la fuente real de :datos.
+// Publican su estado como StateFlow, igual que los repositorios reales.
 class ClienteRepositorioFake(
     iniciales: List<Cliente> = emptyList()
 ) : ClienteRepositorio {
 
-    private val clientes: MutableList<Cliente> = iniciales.toMutableList()
+    private val clientesInternos: MutableList<Cliente> = iniciales.toMutableList()
+    private val _clientes = MutableStateFlow(iniciales.toList())
 
-    override fun listar(): List<Cliente> = clientes.toList()
+    override val clientes: StateFlow<List<Cliente>> = _clientes.asStateFlow()
 
     override fun registrar(cliente: Cliente): Cliente {
-        val existente = clientes.find { it == cliente }
+        val existente = clientesInternos.find { it == cliente }
         if (existente != null) {
             return existente
         }
-        clientes.add(cliente)
+        clientesInternos.add(cliente)
+        _clientes.value = clientesInternos.toList()
         return cliente
     }
 }
 
 class ProductoRepositorioFake(
-    private val productos: List<Producto> = emptyList()
+    productos: List<Producto> = emptyList()
 ) : ProductoRepositorio {
 
-    override fun listar(): List<Producto> = productos
+    private val _productos = MutableStateFlow(productos.toList())
+    override val productos: StateFlow<List<Producto>> = _productos.asStateFlow()
+
+    // Simula una nueva emisión del repositorio en los tests.
+    fun publicar(nuevos: List<Producto>) {
+        _productos.value = nuevos.toList()
+    }
 }
 
 class PedidoRepositorioFake(
     iniciales: List<Pedido> = emptyList()
 ) : PedidoRepositorio {
 
-    private val pedidos: MutableList<Pedido> = iniciales.toMutableList()
+    private val pedidosInternos: MutableList<Pedido> = iniciales.toMutableList()
     private var siguienteId: Int = (iniciales.maxOfOrNull { it.id } ?: 0) + 1
+    private val _pedidos = MutableStateFlow(instantanea())
+
+    override val pedidos: StateFlow<List<Pedido>> = _pedidos.asStateFlow()
 
     // Permite simular el caso de inventario insuficiente.
     var inventarioInsuficiente: Boolean = false
-
-    override fun listar(): List<Pedido> = pedidos.toList()
 
     override fun registrar(cliente: Cliente, items: List<ItemPedido>, notas: String?): Pedido? {
         if (inventarioInsuficiente || items.isEmpty()) {
@@ -57,10 +70,31 @@ class PedidoRepositorioFake(
             itemsIniciales = items,
             notas = notas
         )
-        pedidos.add(pedido)
+        pedidosInternos.add(pedido)
+        _pedidos.value = instantanea()
         return pedido
     }
 
-    override fun marcarEnviado(pedido: Pedido): Boolean =
-        pedido.cambiarEstado(EstadoPedido.ENVIADO)
+    override fun marcarEnviado(pedido: Pedido): Boolean {
+        // La UI trabaja con copias del flujo: se resuelve la instancia canónica por id.
+        val canonico = pedidosInternos.firstOrNull { it.id == pedido.id } ?: return false
+        val actualizado = canonico.cambiarEstado(EstadoPedido.ENVIADO)
+        if (actualizado) {
+            _pedidos.value = instantanea()
+        }
+        return actualizado
+    }
+
+    // Copia cada pedido para que StateFlow detecte el cambio de estado.
+    private fun instantanea(): List<Pedido> = pedidosInternos.map { pedido ->
+        Pedido(
+            id = pedido.id,
+            cliente = pedido.cliente,
+            itemsIniciales = pedido.items,
+            notas = pedido.notas,
+            estado = pedido.estado,
+            repartidor = pedido.repartidor,
+            fecha = pedido.fecha
+        )
+    }
 }

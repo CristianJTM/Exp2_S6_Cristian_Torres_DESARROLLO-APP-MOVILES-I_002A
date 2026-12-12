@@ -39,14 +39,13 @@ class MainViewModelTest {
     }
 
     @Test
-    fun `actualizar refleja clientes y pedidos nuevos`() {
+    fun `los flujos reflejan clientes y pedidos nuevos`() {
         val clientes = ClienteRepositorioFake(listOf(cliente("Ana")))
         val pedidos = PedidoRepositorioFake()
         val viewModel = MainViewModel(clientes, pedidos)
 
         clientes.registrar(cliente("Bruno"))
         pedidos.registrar(cliente("Ana"), listOf(ItemPedido(Bebida("Cola", 1000.0), 1)), null)
-        viewModel.actualizar()
 
         assertEquals(2, viewModel.totalClientes.value)
         assertEquals(1, viewModel.totalPedidos.value)

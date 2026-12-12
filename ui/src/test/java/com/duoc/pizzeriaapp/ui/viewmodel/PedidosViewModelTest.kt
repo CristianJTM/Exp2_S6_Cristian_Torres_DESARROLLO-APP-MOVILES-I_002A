@@ -18,6 +18,12 @@ class PedidosViewModelTest {
     @get:Rule
     val instantTaskExecutorRule = InstantTaskExecutorRule()
 
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    private fun cliente(nombre: String = "Ana"): Cliente =
+        Cliente(nombre, "+56 9 5555 1111", "ana@demo.com", "Centro")
+
     private fun pedido(id: Int, estado: EstadoPedido = EstadoPedido.EN_PREPARACION): Pedido =
         Pedido(
             id = id,
@@ -48,9 +54,9 @@ class PedidosViewModelTest {
 
         viewModel.marcarEnviado(pedido)
 
-        assertEquals(EstadoPedido.ENVIADO, pedido.estado)
         assertTrue(viewModel.pedidosActivos.value.isNullOrEmpty())
         assertEquals(1, viewModel.pedidosEnviados.value?.size)
+        assertEquals(EstadoPedido.ENVIADO, viewModel.pedidosEnviados.value?.first()?.estado)
         assertEquals("Pedido #1 marcado como enviado.", viewModel.mensaje.value)
     }
 
@@ -63,6 +69,21 @@ class PedidosViewModelTest {
 
         assertEquals("No se puede marcar como enviado el pedido #1.", viewModel.mensaje.value)
         assertEquals(1, viewModel.pedidosEnviados.value?.size)
+    }
+
+    @Test
+    fun `los pedidos registrados se publican sin refresco manual`() {
+        val repositorio = PedidoRepositorioFake()
+        val viewModel = PedidosViewModel(repositorio)
+
+        repositorio.registrar(
+            cliente(),
+            listOf(ItemPedido(Bebida("Cola", 1000.0), 1)),
+            null
+        )
+
+        assertEquals(1, viewModel.pedidosActivos.value?.size)
+        assertTrue(viewModel.pedidosEnviados.value.isNullOrEmpty())
     }
 
     @Test

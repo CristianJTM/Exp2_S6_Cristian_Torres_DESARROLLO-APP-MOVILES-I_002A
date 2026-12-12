@@ -11,6 +11,9 @@ class ConsultaViewModelTest {
     @get:Rule
     val instantTaskExecutorRule = InstantTaskExecutorRule()
 
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
     @Test
     fun `publica el catalogo del repositorio`() {
         val productos = listOf(Bebida("Cola", 1990.0), Bebida("Agua", 990.0))
@@ -20,13 +23,13 @@ class ConsultaViewModelTest {
     }
 
     @Test
-    fun `actualizar relee el catalogo`() {
-        val productos = listOf(Bebida("Cola", 1990.0))
-        val repositorio = ProductoRepositorioFake(productos)
+    fun `refleja las nuevas emisiones del repositorio`() {
+        val repositorio = ProductoRepositorioFake(listOf(Bebida("Cola", 1990.0)))
         val viewModel = ConsultaViewModel(repositorio)
 
-        viewModel.actualizar()
+        repositorio.publicar(listOf(Bebida("Agua", 990.0)))
 
         assertEquals(1, viewModel.productos.value?.size)
+        assertEquals("Agua", viewModel.productos.value?.first()?.nombre)
     }
 }
